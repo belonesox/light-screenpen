@@ -5,14 +5,16 @@
 
 #include "SDL3/SDL_blendmode.h"
 #include "SDL3/SDL_properties.h"
+#include "SDL3/SDL_rect.h"
 #include "SDL3/SDL_render.h"
 #include "SDL3/SDL_video.h"
 
+#include <chrono>
 #include <memory>
 #include <thread>
 #include <utility>
 
-Window::Window(): m_renderer{CreateRenderer()} {
+Window::Window(SDL_DisplayID display): m_renderer{CreateRenderer(display)} {
 }
 
 void Window::Run() {
@@ -59,23 +61,40 @@ std::shared_ptr<SDL_Renderer> Window::GetRenderer() const {
     return m_renderer;
 }
 
-// NOLINTNEXTLINE(readability-convert-member-functions-to-static)
 std::pair<int, int> Window::GetSize() const {
-    return {WIDTH, HEIGHT};
+    SDL_Window* window = SDL_GetRenderWindow(m_renderer.get());
+    if (window == nullptr) {
+        throw SDLException{};
+    }
+    int width;
+    int height;
+    if (!SDL_GetWindowSize(window, &width, &height)) {
+        throw SDLException{};
+    }
+    return {width, height};
 }
 
-SDL_Window* Window::CreateWindow() {
+std::pair<int, int> Window::GetDisplaySize(SDL_DisplayID display) {
+    SDL_Rect bounds;
+    if (!SDL_GetDisplayBounds(display, &bounds)) {
+        throw SDLException{};
+    }
+    return {bounds.w, bounds.h};
+}
+
+SDL_Window* Window::CreateWindow(int width, int height) {
     SDL_PropertiesID props = SDL_CreateProperties();
     if (props == 0) {
         throw SDLException{};
     }
 
     SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, "Light Screenpen");
-    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, WIDTH);
-    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, HEIGHT);
+    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, width);
+    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, height);
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_BORDERLESS_BOOLEAN, true);
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_TRANSPARENT_BOOLEAN, true);
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, false);
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_ALWAYS_ON_TOP_BOOLEAN, true);
 
     SDL_Window* window = SDL_CreateWindowWithProperties(props);
     SDL_DestroyProperties(props);
@@ -86,8 +105,9 @@ SDL_Window* Window::CreateWindow() {
     return window;
 }
 
-std::shared_ptr<SDL_Renderer> Window::CreateRenderer() {
-    SDL_Window* window = CreateWindow();
+std::shared_ptr<SDL_Renderer> Window::CreateRenderer(SDL_DisplayID display) {
+    auto [width, height] = GetDisplaySize(display);
+    SDL_Window* window = CreateWindow(width, height);
     SDL_Renderer* renderer = SDL_CreateRenderer(window, nullptr);
     if (renderer == nullptr) {
         throw SDLException{};

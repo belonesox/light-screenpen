@@ -22,7 +22,8 @@ Checks: >
   -readability-redundant-access-specifiers,
   -readability-math-missing-parentheses,
   -readability-identifier-length,
-  -bugprone-easily-swappable-parameters
+  -bugprone-easily-swappable-parameters,
+  -bugprone-exception-escape
 
 HeaderFilterRegex: '\.hpp$'
 
